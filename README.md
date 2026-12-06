@@ -136,7 +136,7 @@ The action is a composite action: `action.yml` runs `src/main.sh`, which uses sm
 | `lib/release_notes.sh` | Formats the changelog, as described in [Release notes](#release-notes). |
 | `lib/upload.sh` | Expands the patterns of `files` and uploads the matches. |
 
-It needs `bash` (3.2 or later), `gh` and `jq`, which the GitHub-hosted runners have. A `**` in the patterns of `files` needs bash 4 (Linux runners, Git Bash on Windows).
+It needs `bash` 5 or later, `gh` and `jq`. The GitHub-hosted Linux and Windows runners have all three; on a macOS runner, run `brew install bash` first, since the system bash is 3.2.
 
 The tests run without any network access, against a fake `gh`: `tests/run.sh`.
 

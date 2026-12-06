@@ -11,16 +11,16 @@ upload::md5() {
 }
 
 # Prints the files that match a glob pattern, such as "dist/*.jar" or "**/*.zip".
-# "**" matches any number of directories where the shell supports it (bash 4).
+# "**" matches any number of directories.
 upload::expand_glob() {
   local pattern="$1" path
-  shopt -s nullglob globstar 2> /dev/null || shopt -s nullglob
+  shopt -s nullglob globstar
   # the pattern has to be expanded by the shell, so it is not quoted
   # shellcheck disable=SC2086
   for path in $pattern; do
-    [[ -f $path ]] && echo "$path"
+    if [[ -f $path ]]; then echo "$path"; fi
   done
-  shopt -u nullglob globstar 2> /dev/null || true
+  shopt -u nullglob globstar
 }
 
 # Uploads a file. If the upload fails (a file of that name is already attached

@@ -7,7 +7,13 @@
 # Context, provided by GitHub Actions:
 #   GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_REF, GITHUB_OUTPUT, GITHUB_ENV
 #
-# Written for bash 3.2 and later, so that it also runs on macOS.
+# Written for bash 5. The GitHub-hosted Linux and Windows runners have it; on a
+# macOS runner, `brew install bash` first (the system bash is 3.2).
+
+if (( BASH_VERSINFO[0] < 5 )); then
+  echo "::error::This action needs bash 5 or later, not $BASH_VERSION."
+  exit 1
+fi
 
 set -eo pipefail
 

@@ -14,8 +14,15 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
+      - name: Install bash 5 (the system bash of macOS is 3.2)
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
       - name: Run the tests
-        run: tests/run.sh
+        run: |
+          bash --version | head -1
+          tests/run.sh
 
   shellcheck:
     name: ShellCheck

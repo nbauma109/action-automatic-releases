@@ -12,8 +12,8 @@
 #   A bump that does not tell its versions gets them from its pull request title.
 # - Every bullet links each pull request once.
 #
-# Written for bash 3.2 (macOS), so there are no associative arrays: the records
-# are parallel arrays, and the few lookups are linear searches.
+# Written for bash 5: the commits are kept in parallel arrays, one element per
+# commit, and the dependency bumps in associative arrays, by artifact.
 
 # ---------------------------------------------------------------------------
 # Section titles and icons
@@ -44,7 +44,9 @@ notes::icon_of() {
 
 # Prints a title in lowercase, without the icon or any other symbol before the first letter.
 notes::normalize_title() {
-  printf '%s' "$1" | sed -E 's/^[^[:alnum:]]+//' | tr '[:upper:]' '[:lower:]'
+  local title
+  title=$(printf '%s' "$1" | sed -E 's/^[^[:alnum:]]+//')
+  printf '%s' "${title,,}"
 }
 
 # Prints a section title with its icon, unless it already starts with a symbol.
@@ -229,14 +231,16 @@ notes::add_commit() {
   [[ $line =~ $commit_re ]] || return 0
   local id="${BASH_REMATCH[1]}" message="${BASH_REMATCH[2]}"
   local lower merge_re=':[[:space:]]*merge([[:space:]]|$)'
-  lower=$(printf '%s: %s' "$id" "$message" | tr '[:upper:]' '[:lower:]')
+  lower="$id: $message"
+  lower="${lower,,}"
   [[ $lower == *"[maven-release-plugin]"* ]] && return 0
   [[ $lower == *"[update version]"* ]] && return 0
   [[ $lower =~ $merge_re ]] && return 0
 
   # the links hide the names of the repositories and the authors from the classification
   local text
-  text=$(printf '%s' "$message" | sed -E 's/\[#[0-9]+\]\([^)]*\)//g' | tr '[:upper:]' '[:lower:]')
+  text=$(printf '%s' "$message" | sed -E 's/\[#[0-9]+\]\([^)]*\)//g')
+  text="${text,,}"
   notes::extract_refs "$message"
 
   NOTES_COMMIT_IDS+=("$id")
@@ -295,16 +299,16 @@ notes::load_test_tokens() {
     block="${xml#*"<dependency>"}"
     xml="${block#*"</dependency>"}"
     block="${block%%"</dependency>"*}"
-    scope=$(notes::xml_text "$block" scope | tr '[:upper:]' '[:lower:]')
-    [[ $scope == test ]] || continue
+    scope=$(notes::xml_text "$block" scope)
+    [[ ${scope,,} == test ]] || continue
     group=$(notes::xml_text "$block" groupId)
     artifact=$(notes::xml_text "$block" artifactId)
     version=$(notes::xml_text "$block" version)
     if [[ -n $group && -n $artifact ]]; then
-      NOTES_TEST_TOKENS+=("$(printf '%s:%s' "$group" "$artifact" | tr '[:upper:]' '[:lower:]')")
+      NOTES_TEST_TOKENS+=("${group,,}:${artifact,,}")
     fi
     if [[ $version =~ $property_re ]]; then
-      NOTES_TEST_TOKENS+=("$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]')")
+      NOTES_TEST_TOKENS+=("${BASH_REMATCH[1],,}")
     fi
   done
 }
@@ -394,8 +398,8 @@ notes::compare_versions() {
     elif [[ $y =~ ^[0-9]+$ ]]; then
       echo 1; return
     else
-      x=$(printf '%s' "$x" | tr '[:upper:]' '[:lower:]')
-      y=$(printf '%s' "$y" | tr '[:upper:]' '[:lower:]')
+      x="${x,,}"
+      y="${y,,}"
     fi
     [[ $x == "$y" ]] && continue
     [[ $x < $y ]] && echo -1 || echo 1
@@ -418,22 +422,16 @@ notes::pick_version() {
   fi
 }
 
-# Titles of the pull requests read so far, so that each is requested once.
-NOTES_TITLE_URLS=()
-NOTES_TITLES=()
+# Titles of the pull requests read so far, by URL, so that each is requested once.
+declare -A NOTES_TITLE_CACHE=()
 
 # Sets NOTES_TITLE to the title of a pull request; empty if it cannot be read.
 notes::load_pull_request_title() {
-  local url="$1" i
-  for ((i = 0; i < ${#NOTES_TITLE_URLS[@]}; i++)); do
-    if [[ ${NOTES_TITLE_URLS[$i]} == "$url" ]]; then
-      NOTES_TITLE="${NOTES_TITLES[$i]}"
-      return 0
-    fi
-  done
-  NOTES_TITLE=$(github::pull_request_title "$url")
-  NOTES_TITLE_URLS+=("$url")
-  NOTES_TITLES+=("$NOTES_TITLE")
+  local url="$1"
+  if [[ -z ${NOTES_TITLE_CACHE[$url]+cached} ]]; then
+    NOTES_TITLE_CACHE[$url]=$(github::pull_request_title "$url")
+  fi
+  NOTES_TITLE="${NOTES_TITLE_CACHE[$url]}"
 }
 
 # Succeeds if a text matches a regular expression, whatever the case.
@@ -477,29 +475,29 @@ notes::resolve_from_pull_requests() {
   return 1
 }
 
-# The bumps of one bucket, merged by artifact:
-NOTES_DEP_KEYS=()        # lowercase artifact, or the whole line if there is no artifact
-NOTES_DEP_ARTIFACTS=()   # artifact as written, empty if unknown
-NOTES_DEP_FIRST_IDS=()   # hash of the first commit
-NOTES_DEP_FIRST_LINES=() # "<hash>: <message>" of the first commit
-NOTES_DEP_FROM=()        # lowest version
-NOTES_DEP_TO=()          # highest version
-NOTES_DEP_REFS=()        # pull request references
-NOTES_DEP_URLS=()        # pull request URLs
-NOTES_DEP_MORE_IDS=()    # hashes of the other commits
+# The bumps of one bucket, merged by artifact. The key of each array is the
+# artifact in lowercase, or "__RAW__::<the whole line>" if the commit tells none.
+declare -A NOTES_DEP_ARTIFACT=()    # artifact as written, empty if unknown
+declare -A NOTES_DEP_FIRST_ID=()    # hash of the first commit
+declare -A NOTES_DEP_FIRST_LINE=()  # "<hash>: <message>" of the first commit
+declare -A NOTES_DEP_FROM=()        # lowest version
+declare -A NOTES_DEP_TO=()          # highest version
+declare -A NOTES_DEP_REFS=()        # pull request references
+declare -A NOTES_DEP_URLS=()        # pull request URLs
+declare -A NOTES_DEP_MORE_IDS=()    # hashes of the other commits
 
 # Reads the bumps of the commits of a bucket into the NOTES_DEP_* arrays.
 notes::collect_bumps() {
   local bucket="$1" i
   local with_versions_re='(bump|upgrade|update)[[:space:]]+([A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)?)[[:space:]]+from[[:space:]]+([0-9A-Za-z_.-]+)[[:space:]]+to[[:space:]]+([0-9A-Za-z_.-]+)'
   local without_versions_re='(bump|upgrade)[[:space:]]+([A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)?)'
-  NOTES_DEP_KEYS=() NOTES_DEP_ARTIFACTS=() NOTES_DEP_FIRST_IDS=() NOTES_DEP_FIRST_LINES=()
-  NOTES_DEP_FROM=() NOTES_DEP_TO=() NOTES_DEP_REFS=() NOTES_DEP_URLS=() NOTES_DEP_MORE_IDS=()
+  NOTES_DEP_ARTIFACT=() NOTES_DEP_FIRST_ID=() NOTES_DEP_FIRST_LINE=() NOTES_DEP_FROM=()
+  NOTES_DEP_TO=() NOTES_DEP_REFS=() NOTES_DEP_URLS=() NOTES_DEP_MORE_IDS=()
 
   for ((i = 0; i < ${#NOTES_COMMIT_IDS[@]}; i++)); do
     [[ ${NOTES_COMMIT_BUCKETS[$i]} == "$bucket" ]] || continue
     local id="${NOTES_COMMIT_IDS[$i]}" message="${NOTES_COMMIT_MESSAGES[$i]}"
-    local artifact="" from="" to="" key index
+    local artifact="" from="" to="" key
 
     # the commit tells the artifact and the versions...
     if notes::matches_ignoring_case "$message" "$with_versions_re"; then
@@ -516,32 +514,25 @@ notes::collect_bumps() {
 
     # without an artifact, there is nothing to merge: the commit is kept as it is
     if [[ -n $artifact ]]; then
-      key=$(printf '%s' "$artifact" | tr '[:upper:]' '[:lower:]')
+      key="${artifact,,}"
     else
       key="__RAW__::$id: $message"
     fi
-    index=$(notes::bump_index "$key")
-    if [[ -z $index ]]; then
-      index=${#NOTES_DEP_KEYS[@]}
-      NOTES_DEP_KEYS+=("$key") NOTES_DEP_ARTIFACTS+=("$artifact")
-      NOTES_DEP_FIRST_IDS+=("$id") NOTES_DEP_FIRST_LINES+=("$id: $message")
-      NOTES_DEP_FROM+=("$from") NOTES_DEP_TO+=("$to")
-      NOTES_DEP_REFS+=("") NOTES_DEP_URLS+=("") NOTES_DEP_MORE_IDS+=("")
+    if [[ -z ${NOTES_DEP_FIRST_ID[$key]+known} ]]; then
+      NOTES_DEP_ARTIFACT[$key]="$artifact"
+      NOTES_DEP_FIRST_ID[$key]="$id"
+      NOTES_DEP_FIRST_LINE[$key]="$id: $message"
+      NOTES_DEP_FROM[$key]="$from"
+      NOTES_DEP_TO[$key]="$to"
     elif [[ -n $artifact ]]; then
-      NOTES_DEP_FROM[$index]=$(notes::pick_version min "${NOTES_DEP_FROM[$index]}" "$from")
-      NOTES_DEP_TO[$index]=$(notes::pick_version max "${NOTES_DEP_TO[$index]}" "$to")
-      [[ $id == "${NOTES_DEP_FIRST_IDS[$index]}" ]] || NOTES_DEP_MORE_IDS[$index]+="${NOTES_DEP_MORE_IDS[$index]:+ }$id"
+      NOTES_DEP_FROM[$key]=$(notes::pick_version min "${NOTES_DEP_FROM[$key]}" "$from")
+      NOTES_DEP_TO[$key]=$(notes::pick_version max "${NOTES_DEP_TO[$key]}" "$to")
+      if [[ $id != "${NOTES_DEP_FIRST_ID[$key]}" ]]; then
+        NOTES_DEP_MORE_IDS[$key]+="${NOTES_DEP_MORE_IDS[$key]:+ }$id"
+      fi
     fi
-    NOTES_DEP_REFS[$index]=$(notes::merge_words "${NOTES_DEP_REFS[$index]}" "${NOTES_COMMIT_REFS[$i]}")
-    NOTES_DEP_URLS[$index]=$(notes::merge_words "${NOTES_DEP_URLS[$index]}" "${NOTES_COMMIT_URLS[$i]}")
-  done
-}
-
-# Prints the index of a key in NOTES_DEP_KEYS; nothing if it is not there.
-notes::bump_index() {
-  local i
-  for ((i = 0; i < ${#NOTES_DEP_KEYS[@]}; i++)); do
-    [[ ${NOTES_DEP_KEYS[$i]} == "$1" ]] && { echo "$i"; return; }
+    NOTES_DEP_REFS[$key]=$(notes::merge_words "${NOTES_DEP_REFS[$key]}" "${NOTES_COMMIT_REFS[$i]}")
+    NOTES_DEP_URLS[$key]=$(notes::merge_words "${NOTES_DEP_URLS[$key]}" "${NOTES_COMMIT_URLS[$i]}")
   done
 }
 
@@ -556,29 +547,27 @@ notes::merge_words() {
 
 # Appends to NOTES_TEXT the bullets of the merged bumps of a bucket, by artifact.
 notes::render_bumps() {
-  local i key from to line sorted
-  sorted=$(printf '%s\n' "${NOTES_DEP_KEYS[@]}" | LC_ALL=C sort)
+  local key from to line
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    i=$(notes::bump_index "$key")
-    from="${NOTES_DEP_FROM[$i]}"
-    to="${NOTES_DEP_TO[$i]}"
+    from="${NOTES_DEP_FROM[$key]}"
+    to="${NOTES_DEP_TO[$key]}"
     # last chance for the versions: the pull requests of all the merged commits
-    if [[ -n ${NOTES_DEP_ARTIFACTS[$i]} && ( -z $from || -z $to ) ]] \
-        && notes::resolve_from_pull_requests "${NOTES_DEP_URLS[$i]}"; then
+    if [[ -n ${NOTES_DEP_ARTIFACT[$key]} && ( -z $from || -z $to ) ]] \
+        && notes::resolve_from_pull_requests "${NOTES_DEP_URLS[$key]}"; then
       [[ -n $from ]] || from="$TITLE_FROM"
       [[ -n $to ]] || to="$TITLE_TO"
     fi
 
-    if [[ -n ${NOTES_DEP_ARTIFACTS[$i]} && -n $from && -n $to ]]; then
-      line="- ${NOTES_DEP_FIRST_IDS[$i]}: Bump ${NOTES_DEP_ARTIFACTS[$i]} from $from to $to"
-      [[ -z ${NOTES_DEP_MORE_IDS[$i]} ]] || line+="  (also: ${NOTES_DEP_MORE_IDS[$i]})"
-      [[ -z ${NOTES_DEP_REFS[$i]} ]] || line+="  ${NOTES_DEP_REFS[$i]}"
+    if [[ -n ${NOTES_DEP_ARTIFACT[$key]} && -n $from && -n $to ]]; then
+      line="- ${NOTES_DEP_FIRST_ID[$key]}: Bump ${NOTES_DEP_ARTIFACT[$key]} from $from to $to"
+      [[ -z ${NOTES_DEP_MORE_IDS[$key]} ]] || line+="  (also: ${NOTES_DEP_MORE_IDS[$key]})"
+      [[ -z ${NOTES_DEP_REFS[$key]} ]] || line+="  ${NOTES_DEP_REFS[$key]}"
     else
-      line="- ${NOTES_DEP_FIRST_LINES[$i]}"
+      line="- ${NOTES_DEP_FIRST_LINE[$key]}"
     fi
     NOTES_TEXT+=$'\n'"$line"
-  done <<< "$sorted"
+  done < <(printf '%s\n' "${!NOTES_DEP_FIRST_ID[@]}" | LC_ALL=C sort)
 }
 
 # ---------------------------------------------------------------------------
