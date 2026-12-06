@@ -407,14 +407,14 @@ notes::compare_versions() {
 # Prints the lowest or the highest of two versions, one of which may be empty.
 #   $1 "min" or "max"
 notes::pick_version() {
-  local which="$1" a="$2" b="$3" order
-  [[ -n $a ]] || { echo "$b"; return; }
-  [[ -n $b ]] || { echo "$a"; return; }
-  order=$(notes::compare_versions "$a" "$b")
+  local which="$1" first="$2" second="$3" order
+  [[ -n $first ]] || { echo "$second"; return; }
+  [[ -n $second ]] || { echo "$first"; return; }
+  order=$(notes::compare_versions "$first" "$second")
   if [[ $which == min ]]; then
-    [[ $order != 1 ]] && echo "$a" || echo "$b"
+    [[ $order != 1 ]] && echo "$first" || echo "$second"
   else
-    [[ $order != -1 ]] && echo "$a" || echo "$b"
+    [[ $order != -1 ]] && echo "$first" || echo "$second"
   fi
 }
 

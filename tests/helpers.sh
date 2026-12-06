@@ -2,7 +2,9 @@
 # A minimal test framework: a test file defines functions named test_*, then
 # sources this file and calls `run_tests`. A test fails at its first failed assertion.
 
+# shellcheck disable=SC2034  # used by the test files
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../src" && pwd)"
+# shellcheck disable=SC2034
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 fail() {

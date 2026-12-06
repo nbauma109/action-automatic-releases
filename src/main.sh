@@ -63,6 +63,7 @@ release::generate_changelog() {
   log::group "Generating changelog"
   changelog::generate <<< "$commits"
   if [[ ${INPUT_FORMAT_RELEASE_NOTES:-true} != false ]]; then
+    # shellcheck disable=SC2034  # read by notes::format
     NOTES_POM_FILE="$INPUT_POM_FILE"
     if ! CHANGELOG=$(notes::format <<< "$CHANGELOG"); then
       log::warning "Could not format the release notes, keeping the generated changelog."

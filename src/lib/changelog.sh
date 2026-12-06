@@ -131,5 +131,6 @@ changelog::generate() {
     log::debug "Searching the pull requests of the commit $sha"
     changelog::add_commit "$sha" "$url" "$author" "$header" "$breaking" "$(changelog::pull_request_links "$sha")"
   done
+  # shellcheck disable=SC2034  # read by the caller
   CHANGELOG=$(changelog::render)
 }

@@ -5,6 +5,7 @@
 # Separates the fields of the records printed by this file. It is not a
 # whitespace, so that `read` keeps the empty fields, and it never appears in
 # the text of a commit.
+# shellcheck disable=SC2034  # used by the other files
 readonly GITHUB_FIELD_SEPARATOR=$'\x1f'
 
 # Names of all the tags of the repository, one per line.

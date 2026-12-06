@@ -165,6 +165,7 @@ POM
   notes::load_test_tokens "$pom"
   assert_equals "org.apache.kafka:kafka-clients org.x:y y.version" "${NOTES_TEST_TOKENS[*]}"
 
+  # shellcheck disable=SC2034  # read by notes::format
   NOTES_POM_FILE="$pom"
   local out
   out=$(format '## Commits
