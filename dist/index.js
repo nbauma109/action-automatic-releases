@@ -7607,7 +7607,12 @@ module.exports = function(e) {
         footer: a.footer
       }), u.debug(`Parsed commit: ${JSON.stringify(a)}`), i.push(a), u.info(`Adding commit "${a.header}" to the changelog`))
     }
-    const o = h.generateChangelogFromParsedCommits(i);
+    const o = yield require("../src/release-notes.js").formatChangelog(h.generateChangelogFromParsedCommits(i), {
+      octokit: e,
+      pomFile: u.getInput("pom_file"),
+      enabled: "false" !== u.getInput("format_release_notes").toLowerCase(),
+      log: u
+    });
     return u.debug("Changelog:"), u.debug(o), u.endGroup(), o
   }));
   t.main = () => s(void 0, void 0, void 0, (function*() {

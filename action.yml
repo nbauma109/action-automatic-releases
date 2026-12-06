@@ -22,6 +22,14 @@ inputs:
   files:
     description: "Assets to upload to the release"
     required: false
+  format_release_notes:
+    description: "Group, label and deduplicate the changelog (icons on every category, commits classified, dependency bumps merged, one link per pull request)"
+    required: false
+    default: true
+  pom_file:
+    description: "Path of the pom.xml whose test-scoped dependencies are listed under Test dependencies (ignored if the file does not exist)"
+    required: false
+    default: "pom.xml"
 outputs:
   automatic_releases_tag:
     description: "The release tag this action just processed"
