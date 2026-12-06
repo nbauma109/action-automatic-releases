@@ -11,7 +11,7 @@ This action simplifies the GitHub release process by automatically uploading ass
 1. [How to get help](#how-to-get-help)
 1. [License](#license)
 
-> **NOTE**: The `marvinpinto/action-automatic-releases` repository is an automatically generated mirror of the [marvinpinto/actions](https://github.com/marvinpinto/actions) monorepo containing this and other actions. Please file issues and pull requests over there.
+> **NOTE**: This is a rewrite of [marvinpinto/action-automatic-releases](https://github.com/marvinpinto/action-automatic-releases), which is no longer maintained. It has the same inputs and outputs, and it is a composite action written in bash (see [How it works](#how-it-works)), without a bundled `dist/`.
 
 ## Usage Examples
 
@@ -121,7 +121,24 @@ The changelog is formatted by the action itself (the former `nbauma109/release-n
 - The bumps of the same dependency are merged into `Bump <artifact> from <min> to <max>`. If a commit does not tell the versions, they are read from the title of its pull request.
 - Every bullet links each pull request once.
 
-Set `format_release_notes: false` to keep the changelog as generated. The tests run with `node tests/release-notes.test.js`.
+Set `format_release_notes: false` to keep the changelog as generated.
+
+## How it works
+
+The action is a composite action: `action.yml` runs `src/main.sh`, which uses small libraries in `src/lib/`:
+
+| File | Role |
+| ---- | ---- |
+| `main.sh` | Reads the inputs, finds the release tag and the previous one, then creates the release and uploads the files. |
+| `lib/github.sh` | Every call to the GitHub API, made with the GitHub CLI (`gh`). |
+| `lib/semver.sh` | Semantic versions, to find the previous release tag. |
+| `lib/changelog.sh` | Reads the commits as [conventional commits](https://www.conventionalcommits.org) and writes the changelog. |
+| `lib/release_notes.sh` | Formats the changelog, as described in [Release notes](#release-notes). |
+| `lib/upload.sh` | Expands the patterns of `files` and uploads the matches. |
+
+It needs `bash` (3.2 or later), `gh` and `jq`, which the GitHub-hosted runners have. A `**` in the patterns of `files` needs bash 4 (Linux runners, Git Bash on Windows).
+
+The tests run without any network access, against a fake `gh`: `tests/run.sh`.
 
 ## Outputs
 
@@ -135,7 +152,7 @@ The following output values can be accessed via `${{ steps.<step-id>.outputs.<ou
 ### Notes:
 
 - Parameters denoted with `**` are required.
-- The `files` parameter supports multi-line [glob](https://github.com/isaacs/node-glob) patterns, see repository examples.
+- The `files` parameter supports multi-line shell glob patterns, one per line, see repository examples.
 
 ## Event Triggers
 
