@@ -108,6 +108,20 @@ jobs:
 | `automatic_release_tag` | Tag name to use for automatic releases, e.g `latest`.      | `null`   |
 | `title`                 | Release title; defaults to the tag name if none specified. | Tag Name |
 | `files`                 | Files to upload as part of the release assets.             | `null`   |
+| `format_release_notes`  | Format the changelog as described in [Release notes](#release-notes). | `true`   |
+| `pom_file`              | `pom.xml` whose `test`-scoped dependencies go under *Test dependencies*; ignored if absent. | `pom.xml` |
+
+## Release notes
+
+The changelog is formatted by the action itself (the former `nbauma109/release-notes` post-processing script, no separate workflow needed). It is deterministic: no LLM is involved.
+
+- The sections classified from the conventional commit type (`Features`, `Bug Fixes`, `Code Refactoring`, `Continuous Integration`, ...) are kept, each with an icon; any other section gets a default icon.
+- The commits without a type (`## Commits`) are classified into *Features & highlights*, *Bug fixes*, *Improvements*, *Dependencies* (runtime, test, Maven plugins, GitHub actions), *Chores & Maintenance*, *Build & Packaging* and *Documentation*. A commit joins the section of the same kind if the changelog already has one.
+- Maven release, `[update version]` and merge commits are left out.
+- The bumps of the same dependency are merged into `Bump <artifact> from <min> to <max>`. If a commit does not tell the versions, they are read from the title of its pull request.
+- Every bullet links each pull request once.
+
+Set `format_release_notes: false` to keep the changelog as generated. The tests run with `node tests/release-notes.test.js`.
 
 ## Outputs
 
