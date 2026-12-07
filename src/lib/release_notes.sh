@@ -543,6 +543,7 @@ notes::bump_index() {
   for ((i = 0; i < ${#NOTES_DEP_KEYS[@]}; i++)); do
     [[ ${NOTES_DEP_KEYS[$i]} == "$1" ]] && { echo "$i"; return; }
   done
+  return 0
 }
 
 # Prints the words (separated by spaces) of two lists, each word once, in order.
@@ -600,7 +601,10 @@ notes::bucket_joins_section() {
 notes::bucket_bullets() {
   local i
   for ((i = 0; i < ${#NOTES_COMMIT_IDS[@]}; i++)); do
-    [[ ${NOTES_COMMIT_BUCKETS[$i]} == "$1" ]] && printf -- '- %s: %s\n' "${NOTES_COMMIT_IDS[$i]}" "${NOTES_COMMIT_MESSAGES[$i]}"
+    # an "if", so that the function succeeds when the last commit is in another bucket
+    if [[ ${NOTES_COMMIT_BUCKETS[$i]} == "$1" ]]; then
+      printf -- '- %s: %s\n' "${NOTES_COMMIT_IDS[$i]}" "${NOTES_COMMIT_MESSAGES[$i]}"
+    fi
   done
 }
 
