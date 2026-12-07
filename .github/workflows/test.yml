@@ -11,11 +11,55 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - name: Run the tests
+        shell: bash
         run: tests/run.sh
+
+      # Release notes have emojis, which must reach the real gh unchanged (a
+      # native program on Windows). Rendering Markdown writes nothing.
+      - name: Check that emojis reach gh
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          html=$(gh api markdown -f 'text=## ✨ ♻️ 🏗️ 📦')
+          echo "$html"
+          [[ $html == *'✨ ♻️ 🏗️ 📦'* ]]
+
+      # The action as a workflow uses it, through action.yml, with the fake gh
+      # first on the PATH. The token is fake: a real gh could change nothing.
+      - name: Put the fake gh on the PATH
+        shell: bash
+        run: |
+          echo "$GITHUB_WORKSPACE/tests/fixtures" >> "$GITHUB_PATH"
+          mkdir -p target
+          echo content > target/smoke-asset.txt
+
+      - name: Run the action
+        id: release
+        uses: ./
+        env:
+          FAKE_GH_LOG: ${{ runner.temp }}/gh.log
+        with:
+          repo_token: fake-token
+          automatic_release_tag: latest
+          files: |
+            **/smoke-*.txt
+
+      - name: Check what the action did
+        shell: bash
+        env:
+          FAKE_GH_LOG: ${{ runner.temp }}/gh.log
+          UPLOAD_URL: ${{ steps.release.outputs.upload_url }}
+        run: |
+          cat "$FAKE_GH_LOG"
+          grep -F -- '-f tag_name=latest' "$FAKE_GH_LOG"
+          grep -F '## ✨ Features' "$FAKE_GH_LOG"
+          grep -F 'name=smoke-asset.txt' "$FAKE_GH_LOG"
+          [[ $UPLOAD_URL == https://uploads.github.com/* ]]
 
   shellcheck:
     name: ShellCheck
