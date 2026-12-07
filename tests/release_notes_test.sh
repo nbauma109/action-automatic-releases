@@ -11,7 +11,8 @@ github::pull_request_title() {
 }
 
 pr() { echo "[#$1](https://github.com/o/r/pull/$1)"; }
-format() { notes::format <<< "$1"; }
+# "set -e" as in the action: a command substitution does not inherit it
+format() { set -e; notes::format <<< "$1"; }
 
 test_every_upstream_category_receives_an_icon() {
   local title icon
@@ -203,6 +204,12 @@ test_commits_are_classified_into_the_other_buckets() {
 - eeeeeee: Tweak the layout (dev)"
   assert_contains "$out" "## 🧹 Chores & Maintenance
 - fffffff: Rename things (dev)"
+}
+
+test_an_empty_changelog_gives_empty_notes() {
+  local out
+  out=$(format "")
+  assert_equals "" "$out"
 }
 
 test_versions_compare_numerically() {

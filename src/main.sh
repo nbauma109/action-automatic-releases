@@ -65,7 +65,16 @@ release::generate_changelog() {
   if [[ ${INPUT_FORMAT_RELEASE_NOTES:-true} != false ]]; then
     # shellcheck disable=SC2034  # read by notes::format
     NOTES_POM_FILE="$INPUT_POM_FILE"
-    if ! CHANGELOG=$(notes::format <<< "$CHANGELOG"); then
+    # The formatter stops at its first error: it runs with "set -e" and outside
+    # of any condition, where bash would ignore "set -e".
+    local formatted status
+    set +e
+    formatted=$(set -e; notes::format <<< "$CHANGELOG")
+    status=$?
+    set -e
+    if (( status == 0 )); then
+      CHANGELOG="$formatted"
+    else
       log::warning "Could not format the release notes, keeping the generated changelog."
     fi
   fi

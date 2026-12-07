@@ -27,12 +27,17 @@ assert_not_contains() {
     in: $1"
 }
 
-# Runs each test_* function of the test file in its own subshell.
+# Runs each test_* function of the test file in its own subshell, with "set -e"
+# as in the action. The subshell must not be the condition of an "if", where bash
+# ignores "set -e".
 run_tests() {
-  local name failed=0 output
+  local name failed=0 output status
   output=$(mktemp)
   for name in $(declare -F | awk '$3 ~ /^test_/ {print $3}'); do
-    if (set -e; "$name") > "$output" 2>&1; then
+    set +e
+    (set -e; "$name") > "$output" 2>&1
+    status=$?
+    if (( status == 0 )); then
       echo "ok - $name"
     else
       echo "not ok - $name"

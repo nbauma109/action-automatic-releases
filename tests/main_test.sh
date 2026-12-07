@@ -41,6 +41,17 @@ test_the_release_notes_are_formatted() {
   assert_contains "$body" "### ⚙️ Runtime dependencies"
 }
 
+test_a_failed_formatting_keeps_the_generated_changelog() {
+  export GITHUB_REF=refs/tags/1.3.23 INPUT_AUTOMATIC_RELEASE_TAG=""
+  notes::format() { echo "partial notes"; false; echo "never printed"; }
+  run_action
+  local body
+  body=$(sed -n '/-f body=/,$p' "$FAKE_GH_LOG")
+  assert_contains "$body" "## Commits"
+  assert_not_contains "$body" "partial notes"
+  assert_contains "$(<"$WORK/stdout")" "::warning::Could not format the release notes"
+}
+
 test_formatting_can_be_turned_off() {
   export GITHUB_REF=refs/tags/1.3.23 INPUT_AUTOMATIC_RELEASE_TAG=""
   export INPUT_FORMAT_RELEASE_NOTES=false
