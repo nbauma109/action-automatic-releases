@@ -13,7 +13,7 @@
 #   - **scope**: subject [#12](url) ([author](commit url))
 #
 #   ## Commits
-#   - 1a2b3c4: header (author) [#13](url)
+#   - 1a2b3c4: header [#13](url) ([author](commit url))
 
 # The commit types that get a section, and the title of the section (same order).
 CHANGELOG_TYPES=(feat fix docs style refactor perf test build ci chore revert)
@@ -66,7 +66,7 @@ changelog::add_commit() {
     [[ -z $scope ]] || line+="**$scope**: "
     line+="$subject$links ([$author]($url))"
   else
-    line="- ${sha:0:7}: $header ($author)$links"
+    line="- ${sha:0:7}: $header$links ([$author]($url))"
   fi
 
   CHANGELOG_ENTRY_TYPES+=("$type")

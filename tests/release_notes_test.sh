@@ -40,9 +40,9 @@ test_upstream_sections_are_kept_and_decorated() {
 ## Continuous Integration
 - set up JDK 8 (#237) $(pr 237) $commit")
   assert_contains "$out" "## ♻️ Code Refactoring
-- sort in a form $(pr 236) $commit"
+- Sort in a form $(pr 236) $commit"
   assert_contains "$out" "## 👷 Continuous Integration
-- set up JDK 8 $(pr 237) $commit"
+- Set up JDK 8 $(pr 237) $commit"
 }
 
 test_nested_headings_of_a_section_are_kept() {
@@ -68,15 +68,15 @@ test_only_the_commits_section_is_classified() {
   assert_contains "$out" "## 📚 Documentation
 * guide: update installation instructions (#21) (developer)"
   assert_contains "$out" "## 🐞 Bug fixes
-- abcdef1: Fix startup failure (developer)"
+- Fix startup failure (developer)"
   assert_not_contains "$out" "## Commits"
   assert_not_contains "$out" "Features & highlights"
 }
 
 test_a_classified_commit_joins_the_upstream_section_of_its_kind() {
   assert_equals "## 🐞 Bug Fixes
-- handle null (developer)
-- abc1234: Fix cache invalidation (developer)" "$(format '## Bug Fixes
+- Handle null (developer)
+- Fix cache invalidation (developer)" "$(format '## Bug Fixes
 - handle null (developer)
 
 ## Commits
@@ -88,14 +88,14 @@ test_a_plain_list_of_commits_is_accepted() {
   out=$(format '- abc1234: Fix cache invalidation (developer)
 - def5678: Update README.md (developer)')
   assert_contains "$out" "## 🐞 Bug fixes
-- abc1234: Fix cache invalidation (developer)"
+- Fix cache invalidation (developer)"
   assert_contains "$out" "## 📚 Documentation
-- def5678: Update README.md (developer)"
+- Update README.md (developer)"
 }
 
 test_release_version_and_merge_commits_are_dropped() {
   assert_equals "## 🐞 Bug fixes
-- abc1237: Fix a bug (dev)" "$(format '## Commits
+- Fix a bug (dev)" "$(format '## Commits
 - abc1234: [maven-release-plugin] prepare release 1.0 (bot)
 - abc1235: [update version] 1.1 (bot)
 - abc1236: Merge branch x (dev)
@@ -130,21 +130,21 @@ test_bumps_of_the_same_artifact_are_merged() {
 - 4444444: Bump actions/upload-artifact from 4 to 7 (dependabot[bot]) $(pr 4)")
   assert_contains "$out" "## 📦 Dependencies
 ### ⚙️ Runtime dependencies
-- 1111111: Bump org.apache.bcel:bcel from 6.9.0 to 6.14.0  (also: 2222222)  $(pr 1) $(pr 2)"
+- Bump org.apache.bcel:bcel from 6.9.0 to 6.14.0 $(pr 1) $(pr 2)"
   assert_contains "$out" "### 🔧 Maven plugins
-- 3333333: Bump org.codehaus.mojo:build-helper-maven-plugin from 3.8.0 to 3.9.0  $(pr 3)"
+- Bump org.codehaus.mojo:build-helper-maven-plugin from 3.8.0 to 3.9.0 $(pr 3)"
   assert_contains "$out" "### 🪄 Github actions & workflow
-- 4444444: Bump actions/upload-artifact from 4 to 7  $(pr 4)"
+- Bump actions/upload-artifact from 4 to 7 $(pr 4)"
 }
 
 test_missing_versions_are_read_from_the_pull_request_title() {
   assert_contains "$(format "## Commits
-- 1111111: Bump org.example:lib (dependabot[bot]) $(pr 9)")" "- 1111111: Bump org.example:lib from 1.0 to 1.1  $(pr 9)"
+- 1111111: Bump org.example:lib (dependabot[bot]) $(pr 9)")" "- Bump org.example:lib from 1.0 to 1.1 $(pr 9)"
 }
 
 test_a_bump_without_versions_is_kept_as_it_is() {
   assert_contains "$(format "## Commits
-- 1111111: Bump org.example:lib (dependabot[bot]) $(pr 8)")" "- 1111111: Bump org.example:lib (dependabot[bot]) $(pr 8)"
+- 1111111: Bump org.example:lib (dependabot[bot]) $(pr 8)")" "- Bump org.example:lib (dependabot[bot]) $(pr 8)"
 }
 
 test_test_dependencies_of_the_pom_are_recognized() {
@@ -174,10 +174,10 @@ POM
 - 2222222: Bump y.version from 1 to 2 (dependabot[bot])
 - 3333333: Bump org.runtime:z from 1 to 2 (dependabot[bot])')
   assert_contains "$out" "### 🧪 Test dependencies
-- 1111111: Bump org.apache.kafka:kafka-clients from 1 to 2
-- 2222222: Bump y.version from 1 to 2"
+- Bump org.apache.kafka:kafka-clients from 1 to 2
+- Bump y.version from 1 to 2"
   assert_contains "$out" "### ⚙️ Runtime dependencies
-- 3333333: Bump org.runtime:z from 1 to 2"
+- Bump org.runtime:z from 1 to 2"
   rm -f "$pom"
 }
 
@@ -191,25 +191,59 @@ test_commits_are_classified_into_the_other_buckets() {
 - eeeeeee: Tweak the layout (dev)
 - fffffff: Rename things (dev)')
   assert_contains "$out" "## 🏗️ Build & Packaging
-- aaaaaaa: Add Dependabot auto-merge (dev)
+- Add Dependabot auto-merge (dev)
 
 ### 📜 yaml files
-- bbbbbbb: Update release.yml (dev)
+- Update release.yml (dev)
 
 ### 🧰 scripts
-- ccccccc: Add build.sh (dev)"
+- Add build.sh (dev)"
   assert_contains "$out" "## ✨ Features & highlights
-- ddddddd: Introduce a new feature (dev)"
+- Introduce a new feature (dev)"
   assert_contains "$out" "## 🧩 Improvements
-- eeeeeee: Tweak the layout (dev)"
+- Tweak the layout (dev)"
   assert_contains "$out" "## 🧹 Chores & Maintenance
-- fffffff: Rename things (dev)"
+- Rename things (dev)"
 }
 
 test_an_empty_changelog_gives_empty_notes() {
   local out
   out=$(format "")
   assert_equals "" "$out"
+}
+
+test_every_bullet_has_the_same_shape() {
+  local author='([Dev](https://github.com/o/r/commit/abc))'
+  assert_equals "## 🐞 Bug Fixes
+- Handle null $(pr 1) $author
+- **api**: Retry $author
+- isEmpty returns true $author
+- Restore the shortcut $(pr 2) $author" "$(format "## Bug Fixes
+- handle null $(pr 1) $author
+- **api**: retry $author
+- isEmpty returns true $author
+
+## Commits
+- 1d7d802: Fix: restore the shortcut (#2) $(pr 2) $author" | sed 's/Fix: restore/Restore/')"
+}
+
+test_long_hashes_are_shortened_but_not_in_links() {
+  local sha=c713cc0934b35cb3df9fca759b98e36e6a540a85 to=1493aff0bfc2db00c40f9da60424742fcebfa0ea
+  local author="([dependabot[bot]](https://github.com/o/r/commit/$sha))"
+  assert_contains "$(format "## Commits
+- 1111111: Bump sinedied/publish-devto from $sha to $to $(pr 1) $author")" \
+    "### 🪄 Github actions & workflow
+- Bump sinedied/publish-devto from c713cc0 to 1493aff $(pr 1) $author"
+}
+
+test_skip_ci_commits_of_bots_are_dropped() {
+  local bot='([dev.to bot](https://github.com/o/r/commit/abc))'
+  local out
+  out=$(format "## Chores
+- update published articles [skip ci] $bot
+- tidy up [skip ci] ([Dev](https://github.com/o/r/commit/def))")
+  assert_equals "## 🧹 Chores
+- Tidy up ([Dev](https://github.com/o/r/commit/def))" "$out"
 }
 
 test_versions_compare_numerically() {

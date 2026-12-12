@@ -37,7 +37,7 @@ test_sections_follow_the_order_of_the_types() {
 
 test_commits_without_a_known_type_are_listed_apart() {
   changelog::generate <<< "$(commit aaaaaaa1 'Update README.md'; commit bbbbbbb2 'deps: bump x')" > /dev/null
-  assert_contains "$CHANGELOG" "- aaaaaaa: Update README.md (Dev) [#12](https://github.com/o/r/pull/12)"
+  assert_contains "$CHANGELOG" "- aaaaaaa: Update README.md [#12](https://github.com/o/r/pull/12) ([Dev]($COMMIT_URL/aaaaaaa1))"
   assert_contains "$CHANGELOG" "- bump x ([Dev]($COMMIT_URL/bbbbbbb2))"
   assert_not_contains "$CHANGELOG" "## Features"
 }
