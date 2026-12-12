@@ -113,11 +113,13 @@ jobs:
 
 ## Release notes
 
+The changelog leaves out the `[skip ci]` commits of bots (a bot account, or a login ending in `-bot`), unless they have a breaking change.
+
 The changelog is formatted by the action itself (the former `nbauma109/release-notes` post-processing script, no separate workflow needed). It is deterministic: no LLM is involved.
 
 - The sections classified from the conventional commit type (`Features`, `Bug Fixes`, `Code Refactoring`, `Continuous Integration`, ...) are kept, each with an icon; any other section gets a default icon.
 - The commits without a type (`## Commits`) are classified into *Features & highlights*, *Bug fixes*, *Improvements*, *Dependencies* (runtime, test, Maven plugins, GitHub actions), *Chores & Maintenance*, *Build & Packaging* and *Documentation*. A commit joins the section of the same kind if the changelog already has one.
-- Maven release, `[update version]` and merge commits are left out, as are the `[skip ci]` commits of bots.
+- Maven release, `[update version]` and merge commits are left out.
 - Every bullet has the same shape, `Subject #12 (author)`: no commit hash, a capital unless it starts with a name, and long hashes of versions shortened.
 - The bumps of the same dependency are merged into `Bump <artifact> from <min> to <max>`. If a commit does not tell the versions, they are read from the title of its pull request.
 - Every bullet links each pull request once.

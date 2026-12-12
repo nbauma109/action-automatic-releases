@@ -13,9 +13,18 @@ github::list_pull_requests() {
   return 0
 }
 
-# Prints a commit as github::list_commits does: sha, url, author, header, breaking
+# Prints a commit as github::list_commits does: sha, url, author, header, breaking, bot
 commit() {
-  printf '%s%s%s/%s%s%s%s%s%s%s\n' "$1" "$SEP" "$COMMIT_URL" "$1" "$SEP" "Dev" "$SEP" "$2" "$SEP" "${3:-false}"
+  printf '%s%s%s/%s%s%s%s%s%s%s%s%s\n' "$1" "$SEP" "$COMMIT_URL" "$1" "$SEP" "Dev" "$SEP" "$2" "$SEP" "${3:-false}" "$SEP" "${4:-false}"
+}
+
+test_the_skip_ci_commits_of_bots_are_left_out() {
+  changelog::generate <<< "$(commit a000001 'chore: publish [skip ci]' false true; commit a000002 'fix: (bot) output [skip ci]';
+      commit a000003 'chore: bump' false true; commit a000004 'feat!: drop [skip ci]' true true)" > /dev/null
+  assert_not_contains "$CHANGELOG" "publish"
+  assert_contains "$CHANGELOG" "(bot) output"
+  assert_contains "$CHANGELOG" "- bump"
+  assert_contains "$CHANGELOG" "drop"
 }
 
 test_commits_are_grouped_by_type() {

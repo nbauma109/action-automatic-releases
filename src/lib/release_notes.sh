@@ -7,8 +7,7 @@
 #   classified by their text into Features, Bug fixes, Improvements, Dependencies,
 #   Chores, Build & Packaging or Documentation. They join the section of the same
 #   kind if the changelog already has one.
-# - Maven release, "[update version]" and merge commits are left out, as are the
-#   "[skip ci]" commits of bots.
+# - Maven release, "[update version]" and merge commits are left out.
 # - Every bullet has the same shape, "Subject [#12](url) ([author](commit url))":
 #   no hash, a capital, and the long hashes of versions shortened.
 # - The bumps of one dependency are merged: "Bump <artifact> from <min> to <max>".
@@ -168,14 +167,6 @@ notes::is_bullet() {
   [[ $1 =~ ^[[:space:]]*[-*] ]]
 }
 
-# Succeeds if a bullet is of a commit that a bot made without starting the CI,
-# such as the update of a published file: it is of no interest to a user.
-notes::is_automation() {
-  local skip_re='\[(skip ci|ci skip)\]'
-  local bot_re='\([^()]*bot(\[bot\])?(\]\([^) ]+\))?\)'
-  [[ $1 =~ $skip_re && $1 =~ $bot_re ]]
-}
-
 # Reads a changelog: keeps its sections and lists the bullets of "## Commits".
 notes::read_changelog() {
   local input="$1" line title current=-1 in_commits=false has_sections=false
@@ -183,7 +174,6 @@ notes::read_changelog() {
   local plain_bullets=()
 
   while IFS= read -r line || [[ -n $line ]]; do
-    notes::is_automation "$line" && continue
     notes::is_bullet "$line" && plain_bullets+=("$line")
     if [[ $line =~ $heading_re ]]; then
       has_sections=true
@@ -685,13 +675,17 @@ notes::add_build() {
 notes::uniform_bullet() {
   local line="$1"
   local hash_re='^([-*] )[0-9a-fA-F]{7,40}:[[:space:]]+(.*)$'
-  local word_re='^([-*] (\*\*[^*]+\*\*: )?)([a-z])([a-z]*( .*)?)$'
+  local word_re='^([-*] (\*\*[^*]+\*\*: )?)([a-z])([a-z]*('\''[a-z]+)?( .*)?)$'
+  # before the capital, which a leading marker would hide
+  line=$(printf '%s' "$line" | sed -E 's/[[:space:]]*\[(skip ci|ci skip)\]//g')
   [[ $line =~ $hash_re ]] && line="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
   if [[ $line =~ $word_re ]]; then
     local prefix="${BASH_REMATCH[1]}" first="${BASH_REMATCH[3]}" rest="${BASH_REMATCH[4]}"
     line="$prefix$(printf '%s' "$first" | tr '[:lower:]' '[:upper:]')$rest"
   fi
-  printf '%s' "$line" | sed -E 's/[[:space:]]*\[(skip ci|ci skip)\]//g; s/(^|[^0-9a-f/])([0-9a-f]{7})[0-9a-f]{33}($|[^0-9a-f])/\1\2\3/g'
+  # only the versions of a bump: a hash elsewhere, as in a link, is left whole
+  printf '%s' "$line" \
+      | sed -E 's/([Bb]ump [^ ]+ from )([0-9a-f]{7})[0-9a-f]{33}( to )([0-9a-f]{7})[0-9a-f]{33}( |$)/\1\2\3\4\5/'
 }
 
 # Reads the changelog from the standard input and prints the release notes.

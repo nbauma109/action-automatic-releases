@@ -236,14 +236,17 @@ test_long_hashes_are_shortened_but_not_in_links() {
 - Bump sinedied/publish-devto from c713cc0 to 1493aff $(pr 1) $author"
 }
 
-test_skip_ci_commits_of_bots_are_dropped() {
-  local bot='([dev.to bot](https://github.com/o/r/commit/abc))'
-  local out
-  out=$(format "## Chores
-- update published articles [skip ci] $bot
-- tidy up [skip ci] ([Dev](https://github.com/o/r/commit/def))")
-  assert_equals "## 🧹 Chores
-- Tidy up ([Dev](https://github.com/o/r/commit/def))" "$out"
+test_a_capital_is_given_despite_a_marker_or_a_contraction() {
+  assert_equals "- Don't crash" "$(notes::uniform_bullet "- don't crash")"
+  assert_equals "- Handle an empty list" "$(notes::uniform_bullet "- [skip ci] handle an empty list")"
+  assert_equals "- Handle an empty list" "$(notes::uniform_bullet "- abc1234: handle an empty list [ci skip]")"
+  assert_equals "- pom.xml cleanup" "$(notes::uniform_bullet "- pom.xml cleanup")"
+}
+
+test_a_hash_outside_the_versions_of_a_bump_is_left_whole() {
+  local sha=c713cc0934b35cb3df9fca759b98e36e6a540a85
+  local line="- Revert $sha, see [log](https://example.org/?sha=$sha)"
+  assert_equals "$line" "$(notes::uniform_bullet "$line")"
 }
 
 test_versions_compare_numerically() {

@@ -41,9 +41,11 @@ changelog::pull_request_links() {
 
 # Adds a commit to the entries of the changelog.
 #   $1 sha, $2 commit URL, $3 author, $4 header (first line of the message),
-#   $5 "true" if it has a breaking change, $6 pull request links (see above)
+#   $5 "true" if it has a breaking change, $6 pull request links (see above),
+#   $7 "true" if it is from a bot
 changelog::add_commit() {
-  local sha="$1" url="$2" author="$3" header="$4" breaking="$5" links="$6"
+  local sha="$1" url="$2" author="$3" header="$4" breaking="$5" links="$6" bot="${7:-false}"
+  local skip_pattern='\[(skip ci|ci skip)\]'
 
   # "type(scope): subject" - the type and the scope are optional
   local header_pattern='^([[:alnum:]_]*)(\((.*)\))?: (.*)$'
@@ -52,6 +54,13 @@ changelog::add_commit() {
 
   if [[ $header =~ $merge_pattern ]]; then
     log::debug "Ignoring the merge commit: $header"
+    return 0
+  fi
+
+  # what a bot commits without starting the CI, such as a published file, is of
+  # no interest to a user
+  if [[ $bot == true && $breaking != true && $header =~ $skip_pattern ]]; then
+    log::debug "Ignoring the commit of a bot: $header"
     return 0
   fi
 
@@ -125,11 +134,11 @@ changelog::generate() {
   CHANGELOG_ENTRY_TYPES=()
   CHANGELOG_ENTRY_LINES=()
   CHANGELOG_ENTRY_BREAKING=()
-  local sha url author header breaking
-  while IFS="$GITHUB_FIELD_SEPARATOR" read -r sha url author header breaking; do
+  local sha url author header breaking bot
+  while IFS="$GITHUB_FIELD_SEPARATOR" read -r sha url author header breaking bot; do
     [[ -n $sha ]] || continue
     log::debug "Searching the pull requests of the commit $sha"
-    changelog::add_commit "$sha" "$url" "$author" "$header" "$breaking" "$(changelog::pull_request_links "$sha")"
+    changelog::add_commit "$sha" "$url" "$author" "$header" "$breaking" "$(changelog::pull_request_links "$sha")" "$bot"
   done
   # shellcheck disable=SC2034  # read by the caller
   CHANGELOG=$(changelog::render)
