@@ -13,7 +13,7 @@
 #   - **scope**: subject [#12](url) ([author](commit url))
 #
 #   ## Commits
-#   - 1a2b3c4: header (author) [#13](url)
+#   - 1a2b3c4: header [#13](url) ([author](commit url))
 
 # The commit types that get a section, and the title of the section (same order).
 CHANGELOG_TYPES=(feat fix docs style refactor perf test build ci chore revert)
@@ -41,17 +41,30 @@ changelog::pull_request_links() {
 
 # Adds a commit to the entries of the changelog.
 #   $1 sha, $2 commit URL, $3 author, $4 header (first line of the message),
-#   $5 "true" if it has a breaking change, $6 pull request links (see above)
+#   $5 "true" if it has a breaking change, $6 pull request links (see above),
+#   $7 "true" if it is from a bot
 changelog::add_commit() {
-  local sha="$1" url="$2" author="$3" header="$4" breaking="$5" links="$6"
+  local sha="$1" url="$2" author="$3" header="$4" breaking="$5" links="$6" bot="${7:-false}"
+  local skip_pattern='\[(skip ci|ci skip)\]'
 
   # "type(scope): subject" - the type and the scope are optional
-  local header_pattern='^([[:alnum:]_]*)(\((.*)\))?: (.*)$'
+  local header_pattern='^([[:alnum:]_]*)(\((.*)\))?!?: (.*)$'
+  # "type!: subject" declares a breaking change, footer or not
+  local bang_pattern='^[[:alnum:]_]*(\([^)]*\))?!: '
   local merge_pattern='^Merge pull request #(.*) from (.*)$'
   local type="" scope="" subject="" line
 
   if [[ $header =~ $merge_pattern ]]; then
     log::debug "Ignoring the merge commit: $header"
+    return 0
+  fi
+
+  [[ ! $header =~ $bang_pattern ]] || breaking=true
+
+  # what a bot commits without starting the CI, such as a published file, is of
+  # no interest to a user
+  if [[ $bot == true && $breaking != true && $header =~ $skip_pattern ]]; then
+    log::debug "Ignoring the commit of a bot: $header"
     return 0
   fi
 
@@ -66,7 +79,7 @@ changelog::add_commit() {
     [[ -z $scope ]] || line+="**$scope**: "
     line+="$subject$links ([$author]($url))"
   else
-    line="- ${sha:0:7}: $header ($author)$links"
+    line="- ${sha:0:7}: $header$links ([$author]($url))"
   fi
 
   CHANGELOG_ENTRY_TYPES+=("$type")
@@ -125,11 +138,11 @@ changelog::generate() {
   CHANGELOG_ENTRY_TYPES=()
   CHANGELOG_ENTRY_LINES=()
   CHANGELOG_ENTRY_BREAKING=()
-  local sha url author header breaking
-  while IFS="$GITHUB_FIELD_SEPARATOR" read -r sha url author header breaking; do
+  local sha url author header breaking bot
+  while IFS="$GITHUB_FIELD_SEPARATOR" read -r sha url author header breaking bot; do
     [[ -n $sha ]] || continue
     log::debug "Searching the pull requests of the commit $sha"
-    changelog::add_commit "$sha" "$url" "$author" "$header" "$breaking" "$(changelog::pull_request_links "$sha")"
+    changelog::add_commit "$sha" "$url" "$author" "$header" "$breaking" "$(changelog::pull_request_links "$sha")" "$bot"
   done
   # shellcheck disable=SC2034  # read by the caller
   CHANGELOG=$(changelog::render)

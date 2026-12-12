@@ -61,7 +61,7 @@ github::upload_asset() {
 }
 
 # Commits between two refs, one per line, as
-#   sha <sep> url <sep> author <sep> header <sep> breaking
+#   sha <sep> url <sep> author <sep> header <sep> breaking <sep> bot
 # where <sep> is $GITHUB_FIELD_SEPARATOR, header is the first line of the commit
 # message, and breaking is "true" if another line starts with "BREAKING CHANGE:".
 github::list_commits() {
@@ -72,7 +72,8 @@ github::list_commits() {
       .html_url,
       .commit.author.name,
       (.commit.message | split("\n")[0]),
-      (.commit.message | split("\n")[1:] | map(test("^BREAKING CHANGES?:\\s+")) | any | tostring)
+      (.commit.message | split("\n")[1:] | map(test("^BREAKING[ -]CHANGES?:\\s+")) | any | tostring),
+      (.author.type == "Bot" or ((.author.login // "") | test("(-bot|\\[bot\\])$")) | tostring)
     ] | join("\u001f")'
 }
 

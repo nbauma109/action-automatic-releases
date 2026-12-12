@@ -8,6 +8,8 @@
 #   Chores, Build & Packaging or Documentation. They join the section of the same
 #   kind if the changelog already has one.
 # - Maven release, "[update version]" and merge commits are left out.
+# - Every bullet has the same shape, "Subject [#12](url) ([author](commit url))":
+#   no hash, a capital, and the long hashes of versions shortened.
 # - The bumps of one dependency are merged: "Bump <artifact> from <min> to <max>".
 #   A bump that does not tell its versions gets them from its pull request title.
 # - Every bullet links each pull request once.
@@ -236,7 +238,8 @@ notes::add_commit() {
 
   # the links hide the names of the repositories and the authors from the classification
   local text
-  text=$(printf '%s' "$message" | sed -E 's/\[#[0-9]+\]\([^)]*\)//g' | tr '[:upper:]' '[:lower:]')
+  text=$(printf '%s' "$message" | sed -E -e 's/\[#[0-9]+\]\([^)]*\)//g' \
+      -e 's/\(\[(.*)\]\([^) ]*\/commit\/[^) ]*\)\)$/(\1)/' | tr '[:upper:]' '[:lower:]')
   notes::extract_refs "$message"
 
   NOTES_COMMIT_IDS+=("$id")
@@ -345,6 +348,8 @@ notes::classify() {
     [[ $text =~ (junit|jupiter|testng|mockito|assertj|hamcrest) ]] && { echo DEP_TEST; return; }
     [[ $text =~ (-maven-plugin|maven-[[:alnum:]_]+-plugin) ]] && { echo DEP_MVN; return; }
     [[ $text =~ (actions/|workflow|-action|create-pull-request) ]] && { echo DEP_GHA; return; }
+    # "owner/repository" is how an action is named
+    [[ $text =~ (bump|upgrade)[[:space:]]+[a-z0-9_.-]+/[a-z0-9_./-]+ ]] && { echo DEP_GHA; return; }
     echo DEP_RT
     return
   fi
@@ -486,7 +491,7 @@ NOTES_DEP_FROM=()        # lowest version
 NOTES_DEP_TO=()          # highest version
 NOTES_DEP_REFS=()        # pull request references
 NOTES_DEP_URLS=()        # pull request URLs
-NOTES_DEP_MORE_IDS=()    # hashes of the other commits
+NOTES_DEP_AUTHORS=()     # link to the author of the first commit, if any
 
 # Reads the bumps of the commits of a bucket into the NOTES_DEP_* arrays.
 notes::collect_bumps() {
@@ -494,7 +499,8 @@ notes::collect_bumps() {
   local with_versions_re='(bump|upgrade|update)[[:space:]]+([A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)?)[[:space:]]+from[[:space:]]+([0-9A-Za-z_.-]+)[[:space:]]+to[[:space:]]+([0-9A-Za-z_.-]+)'
   local without_versions_re='(bump|upgrade)[[:space:]]+([A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)?)'
   NOTES_DEP_KEYS=() NOTES_DEP_ARTIFACTS=() NOTES_DEP_FIRST_IDS=() NOTES_DEP_FIRST_LINES=()
-  NOTES_DEP_FROM=() NOTES_DEP_TO=() NOTES_DEP_REFS=() NOTES_DEP_URLS=() NOTES_DEP_MORE_IDS=()
+  NOTES_DEP_FROM=() NOTES_DEP_TO=() NOTES_DEP_REFS=() NOTES_DEP_URLS=() NOTES_DEP_AUTHORS=()
+  local author_re='\(\[([^][]|\[[^][]*\])*\]\([^) ]+/commit/[^) ]+\)\)$'
 
   for ((i = 0; i < ${#NOTES_COMMIT_IDS[@]}; i++)); do
     [[ ${NOTES_COMMIT_BUCKETS[$i]} == "$bucket" ]] || continue
@@ -526,11 +532,11 @@ notes::collect_bumps() {
       NOTES_DEP_KEYS+=("$key") NOTES_DEP_ARTIFACTS+=("$artifact")
       NOTES_DEP_FIRST_IDS+=("$id") NOTES_DEP_FIRST_LINES+=("$id: $message")
       NOTES_DEP_FROM+=("$from") NOTES_DEP_TO+=("$to")
-      NOTES_DEP_REFS+=("") NOTES_DEP_URLS+=("") NOTES_DEP_MORE_IDS+=("")
+      NOTES_DEP_REFS+=("") NOTES_DEP_URLS+=("") NOTES_DEP_AUTHORS+=("")
+      [[ $message =~ $author_re ]] && NOTES_DEP_AUTHORS[$index]="${BASH_REMATCH[0]}"
     elif [[ -n $artifact ]]; then
       NOTES_DEP_FROM[$index]=$(notes::pick_version min "${NOTES_DEP_FROM[$index]}" "$from")
       NOTES_DEP_TO[$index]=$(notes::pick_version max "${NOTES_DEP_TO[$index]}" "$to")
-      [[ $id == "${NOTES_DEP_FIRST_IDS[$index]}" ]] || NOTES_DEP_MORE_IDS[$index]+="${NOTES_DEP_MORE_IDS[$index]:+ }$id"
     fi
     NOTES_DEP_REFS[$index]=$(notes::merge_words "${NOTES_DEP_REFS[$index]}" "${NOTES_COMMIT_REFS[$i]}")
     NOTES_DEP_URLS[$index]=$(notes::merge_words "${NOTES_DEP_URLS[$index]}" "${NOTES_COMMIT_URLS[$i]}")
@@ -573,8 +579,8 @@ notes::render_bumps() {
 
     if [[ -n ${NOTES_DEP_ARTIFACTS[$i]} && -n $from && -n $to ]]; then
       line="- ${NOTES_DEP_FIRST_IDS[$i]}: Bump ${NOTES_DEP_ARTIFACTS[$i]} from $from to $to"
-      [[ -z ${NOTES_DEP_MORE_IDS[$i]} ]] || line+="  (also: ${NOTES_DEP_MORE_IDS[$i]})"
-      [[ -z ${NOTES_DEP_REFS[$i]} ]] || line+="  ${NOTES_DEP_REFS[$i]}"
+      [[ -z ${NOTES_DEP_REFS[$i]} ]] || line+=" ${NOTES_DEP_REFS[$i]}"
+      [[ -z ${NOTES_DEP_AUTHORS[$i]} ]] || line+=" ${NOTES_DEP_AUTHORS[$i]}"
     else
       line="- ${NOTES_DEP_FIRST_LINES[$i]}"
     fi
@@ -664,6 +670,27 @@ notes::add_build() {
   notes::add_block "$text"
 }
 
+# Prints a bullet without its hash, its subject starting with a capital unless it
+# starts with a name such as "isEmpty" or "pom.xml", and long hashes shortened.
+notes::uniform_bullet() {
+  local line="$1"
+  local hash_re='^([-*] )[0-9a-fA-F]{7,40}:[[:space:]]+(.*)$'
+  local word_re='^([-*] (\*\*[^*]+\*\*: )?)([a-z])([a-z]*('\''[a-z]+)?( .*)?)$'
+  # before the capital, which a leading marker would hide
+  # a marker which labels a link is part of the subject
+  line=$(printf '%s' "$line" \
+      | sed -E -e ':next' -e 's/[[:space:]]*\[(skip ci|ci skip)\]($|[^(])/\2/' -e 't next')
+  [[ $line =~ $hash_re ]] && line="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+  if [[ $line =~ $word_re ]]; then
+    local prefix="${BASH_REMATCH[1]}" first="${BASH_REMATCH[3]}" rest="${BASH_REMATCH[4]}"
+    line="$prefix$(printf '%s' "$first" | tr '[:lower:]' '[:upper:]')$rest"
+  fi
+  # only the versions of a bump: a hash elsewhere, as in a link, is left whole
+  printf '%s' "$line" \
+      | sed -E -e 's/([Bb]ump [^ ]+ from )([0-9a-f]{7})[0-9a-f]{33}( to )/\1\2\3/' \
+          -e 's/([Bb]ump [^ ]+ from [^ ]+ to )([0-9a-f]{7})[0-9a-f]{33}( |$)/\1\2\3/'
+}
+
 # Reads the changelog from the standard input and prints the release notes.
 #   NOTES_POM_FILE: pom.xml whose test dependencies are listed apart (optional)
 notes::format() {
@@ -703,6 +730,7 @@ notes::format() {
   while IFS= read -r line; do
     if notes::is_bullet "$line"; then
       line=$(notes::clean_pull_request_refs "$line")
+      line=$(notes::uniform_bullet "$line")
     fi
     printf '%s\n' "$line"
   done <<< "$out"
