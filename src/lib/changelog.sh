@@ -48,7 +48,9 @@ changelog::add_commit() {
   local skip_pattern='\[(skip ci|ci skip)\]'
 
   # "type(scope): subject" - the type and the scope are optional
-  local header_pattern='^([[:alnum:]_]*)(\((.*)\))?: (.*)$'
+  local header_pattern='^([[:alnum:]_]*)(\((.*)\))?!?: (.*)$'
+  # "type!: subject" declares a breaking change, footer or not
+  local bang_pattern='^[[:alnum:]_]*(\([^)]*\))?!: '
   local merge_pattern='^Merge pull request #(.*) from (.*)$'
   local type="" scope="" subject="" line
 
@@ -56,6 +58,8 @@ changelog::add_commit() {
     log::debug "Ignoring the merge commit: $header"
     return 0
   fi
+
+  [[ ! $header =~ $bang_pattern ]] || breaking=true
 
   # what a bot commits without starting the CI, such as a published file, is of
   # no interest to a user

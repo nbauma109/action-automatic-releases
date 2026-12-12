@@ -677,7 +677,8 @@ notes::uniform_bullet() {
   local hash_re='^([-*] )[0-9a-fA-F]{7,40}:[[:space:]]+(.*)$'
   local word_re='^([-*] (\*\*[^*]+\*\*: )?)([a-z])([a-z]*('\''[a-z]+)?( .*)?)$'
   # before the capital, which a leading marker would hide
-  line=$(printf '%s' "$line" | sed -E 's/[[:space:]]*\[(skip ci|ci skip)\]//g')
+  # a marker which labels a link is part of the subject
+  line=$(printf '%s' "$line" | sed -E 's/[[:space:]]*\[(skip ci|ci skip)\]($|[^(])/\2/g')
   [[ $line =~ $hash_re ]] && line="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
   if [[ $line =~ $word_re ]]; then
     local prefix="${BASH_REMATCH[1]}" first="${BASH_REMATCH[3]}" rest="${BASH_REMATCH[4]}"
@@ -685,7 +686,8 @@ notes::uniform_bullet() {
   fi
   # only the versions of a bump: a hash elsewhere, as in a link, is left whole
   printf '%s' "$line" \
-      | sed -E 's/([Bb]ump [^ ]+ from )([0-9a-f]{7})[0-9a-f]{33}( to )([0-9a-f]{7})[0-9a-f]{33}( |$)/\1\2\3\4\5/'
+      | sed -E -e 's/([Bb]ump [^ ]+ from )([0-9a-f]{7})[0-9a-f]{33}( to )/\1\2\3/' \
+          -e 's/([Bb]ump [^ ]+ from [^ ]+ to )([0-9a-f]{7})[0-9a-f]{33}( |$)/\1\2\3/'
 }
 
 # Reads the changelog from the standard input and prints the release notes.

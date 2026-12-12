@@ -72,7 +72,7 @@ github::list_commits() {
       .html_url,
       .commit.author.name,
       (.commit.message | split("\n")[0]),
-      (.commit.message | split("\n")[1:] | map(test("^BREAKING CHANGES?:\\s+")) | any | tostring),
+      (.commit.message | split("\n")[1:] | map(test("^BREAKING[ -]CHANGES?:\\s+")) | any | tostring),
       (.author.type == "Bot" or ((.author.login // "") | test("(-bot|\\[bot\\])$")) | tostring)
     ] | join("\u001f")'
 }

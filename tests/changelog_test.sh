@@ -27,6 +27,13 @@ test_the_skip_ci_commits_of_bots_are_left_out() {
   assert_contains "$CHANGELOG" "drop"
 }
 
+test_an_exclamation_mark_declares_a_breaking_change() {
+  changelog::generate <<< "$(commit a000001 'feat(api)!: remove it [skip ci]' false true)" > /dev/null
+  assert_contains "$CHANGELOG" "## Breaking Changes
+- **api**: remove it"
+  assert_contains "$CHANGELOG" "## Features"
+}
+
 test_commits_are_grouped_by_type() {
   changelog::generate <<< "$(commit aaaaaaa1 'feat(api): add an endpoint'; commit bbbbbbb2 'fix: handle null'; commit ccccccc3 'feat: more')" > /dev/null
   assert_equals "## Features

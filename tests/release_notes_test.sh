@@ -249,6 +249,17 @@ test_a_hash_outside_the_versions_of_a_bump_is_left_whole() {
   assert_equals "$line" "$(notes::uniform_bullet "$line")"
 }
 
+test_each_version_of_a_bump_is_shortened_on_its_own() {
+  local sha=c713cc0934b35cb3df9fca759b98e36e6a540a85
+  assert_equals "- Bump a/b from v1 to c713cc0" "$(notes::uniform_bullet "- Bump a/b from v1 to $sha")"
+  assert_equals "- Bump a/b from c713cc0 to v2" "$(notes::uniform_bullet "- Bump a/b from $sha to v2")"
+}
+
+test_a_marker_which_labels_a_link_is_kept() {
+  local line="- Document [skip ci](https://example.org/skip)"
+  assert_equals "$line" "$(notes::uniform_bullet "$line")"
+}
+
 test_versions_compare_numerically() {
   assert_equals -1 "$(notes::compare_versions 6.9.0 6.14.0)"
   assert_equals -1 "$(notes::compare_versions 1.0 1.0.1)"
