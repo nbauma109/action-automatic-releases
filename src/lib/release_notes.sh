@@ -500,7 +500,7 @@ notes::collect_bumps() {
   local without_versions_re='(bump|upgrade)[[:space:]]+([A-Za-z0-9_.:-]+(/[A-Za-z0-9_.:-]+)?)'
   NOTES_DEP_KEYS=() NOTES_DEP_ARTIFACTS=() NOTES_DEP_FIRST_IDS=() NOTES_DEP_FIRST_LINES=()
   NOTES_DEP_FROM=() NOTES_DEP_TO=() NOTES_DEP_REFS=() NOTES_DEP_URLS=() NOTES_DEP_AUTHORS=()
-  local author_re='\(\[[^()]*\]\([^) ]+/commit/[^) ]+\)\)$'
+  local author_re='\(\[([^][]|\[[^][]*\])*\]\([^) ]+/commit/[^) ]+\)\)$'
 
   for ((i = 0; i < ${#NOTES_COMMIT_IDS[@]}; i++)); do
     [[ ${NOTES_COMMIT_BUCKETS[$i]} == "$bucket" ]] || continue
@@ -678,7 +678,8 @@ notes::uniform_bullet() {
   local word_re='^([-*] (\*\*[^*]+\*\*: )?)([a-z])([a-z]*('\''[a-z]+)?( .*)?)$'
   # before the capital, which a leading marker would hide
   # a marker which labels a link is part of the subject
-  line=$(printf '%s' "$line" | sed -E 's/[[:space:]]*\[(skip ci|ci skip)\]($|[^(])/\2/g')
+  line=$(printf '%s' "$line" \
+      | sed -E -e ':next' -e 's/[[:space:]]*\[(skip ci|ci skip)\]($|[^(])/\2/' -e 't next')
   [[ $line =~ $hash_re ]] && line="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
   if [[ $line =~ $word_re ]]; then
     local prefix="${BASH_REMATCH[1]}" first="${BASH_REMATCH[3]}" rest="${BASH_REMATCH[4]}"

@@ -260,6 +260,19 @@ test_a_marker_which_labels_a_link_is_kept() {
   assert_equals "$line" "$(notes::uniform_bullet "$line")"
 }
 
+test_adjacent_markers_are_all_removed() {
+  assert_equals "- Handle null" "$(notes::uniform_bullet "- handle null [skip ci][ci skip]")"
+}
+
+test_a_merged_bump_links_an_author_with_parentheses_or_brackets() {
+  local name author
+  for name in "Build Team (Automation)" "dependabot[bot]"; do
+    author="([$name](https://github.com/o/r/commit/abc))"
+    assert_contains "$(format "## Commits
+- 1111111: Bump org.example:lib from 1 to 2 $author")" "- Bump org.example:lib from 1 to 2 $author"
+  done
+}
+
 test_versions_compare_numerically() {
   assert_equals -1 "$(notes::compare_versions 6.9.0 6.14.0)"
   assert_equals -1 "$(notes::compare_versions 1.0 1.0.1)"
